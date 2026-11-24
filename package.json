@@ -1,0 +1,23 @@
+{
+  "name": "reachinbox-scheduler",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@reachinbox/api",
+    "dev:worker": "npm run dev:worker --workspace=@reachinbox/api",
+    "dev:web": "npm run dev --workspace=@reachinbox/web",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}
