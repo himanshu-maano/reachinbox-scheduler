@@ -4,9 +4,9 @@ import multer from 'multer';
 import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { enqueueEmail } from '../../queue/email.queue.js';
+import { emailQueue, enqueueEmail } from '../../queue/email.queue.js';
 import { env } from '../../config/env.js';
-import { indexEmail, type SearchEmailDocument } from '../../services/search.service.js';
+import { indexEmail, removeEmailFromIndex, type SearchEmailDocument } from '../../services/search.service.js';
 import type { RowDataPacket } from 'mysql2';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
@@ -123,6 +123,48 @@ router.get('/', requireAuth, async (req, res, next) => {
     res.json({ data: rows, page, pageSize, total: Number(countRows[0]?.total ?? 0) });
   } catch (error) {
     next(error);
+  }
+});
+
+router.delete('/:emailId', requireAuth, async (req, res, next) => {
+  const emailId = z.string().uuid().safeParse(req.params.emailId);
+  if (!emailId.success) return res.status(400).json({ message: 'Invalid email ID' });
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query<
+      (RowDataPacket & { id: string; bullmqJobId: string; status: string })[]
+    >(
+      `SELECT e.id, e.bullmq_job_id AS bullmqJobId, e.status
+       FROM emails e
+       JOIN email_batches b ON b.id = e.batch_id
+       WHERE e.id = ? AND b.user_id = ? AND e.status IN ('scheduled', 'sent', 'failed')
+       FOR UPDATE`,
+      [emailId.data, req.session.userId],
+    );
+    if (!rows[0]) {
+      await connection.rollback();
+      return res.status(404).json({ message: 'Email not found or is currently being sent' });
+    }
+    // Remove a future delayed BullMQ job before its database record. Completed and failed
+    // jobs may already have been removed by BullMQ, so there is nothing to cancel for them.
+    if (rows[0].status === 'scheduled') {
+      const job = await emailQueue.getJob(rows[0].bullmqJobId);
+      if (job) await job.remove();
+    }
+    await connection.query('DELETE FROM email_attempts WHERE email_id = ?', [emailId.data]);
+    await connection.query('DELETE FROM emails WHERE id = ?', [emailId.data]);
+    await connection.commit();
+    await removeEmailFromIndex(emailId.data).catch((error) =>
+      console.error('Elasticsearch delete failed', error),
+    );
+    res.status(204).end();
+  } catch (error) {
+    await connection.rollback();
+    next(error);
+  } finally {
+    connection.release();
   }
 });
 

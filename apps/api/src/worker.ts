@@ -67,7 +67,7 @@ const worker = new Worker<EmailJobData>(
           `Hourly sender limit reached; deferred to ${nextAt.toISOString()}`,
         ],
       );
-      if (await shouldNotifyRateLimit(email.sender_id))
+      if (await shouldNotifyRateLimit(email.sender_id, rate.retryAfterMs))
         await notifyRateLimit(email.user_id, email.from_email, hourlyLimit).catch((error) =>
           console.error('Slack rate-limit notification failed', error),
         );

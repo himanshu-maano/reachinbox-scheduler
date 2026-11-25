@@ -188,9 +188,9 @@ SMTP itself is inherently at-least-once: a process crash after an SMTP server ac
 
 - `WORKER_CONCURRENCY` controls parallel BullMQ job handling.
 - The BullMQ worker limiter enforces `MIN_SEND_INTERVAL_MS` between sends globally (default: 2 seconds).
-- Before a sender is allowed to send, a Redis Lua script atomically checks/increments an hourly key, safe across worker processes.
-- When a cap is reached, the job is placed into the next UTC hour with a sequence offset. It is deferred, never dropped.
-- A Redis `SET NX` key ensures Slack receives at most one rate-limit notification per sender/hour.
+- Before a sender is allowed to send, a Redis Lua script atomically checks/increments a rolling one-hour key, safe across worker processes.
+- When a cap is reached, the job is deferred until that sender's rolling window expires (for example, 05:26 resumes at approximately 06:26), with a sequence offset. It is never dropped.
+- A Redis `SET NX` key ensures Slack receives at most one rate-limit notification per sender per rolling window.
 
 ## Feature map
 
@@ -215,4 +215,4 @@ SMTP itself is inherently at-least-once: a process crash after an SMTP server ac
 | `GET /api/senders`                               | List active sender identities for the compose form.     |
 | `GET /api/health`                                | Health check.                                           |
 
-All dashboard dates use India Standard Time (`Asia/Kolkata`); timestamps are stored and queued in UTC. Slack rate-limit alerts are delivered at most once per sender per UTC hour.
+All dashboard dates use India Standard Time (`Asia/Kolkata`); timestamps are stored and queued in UTC. Slack rate-limit alerts are delivered at most once per sender per rolling one-hour window.

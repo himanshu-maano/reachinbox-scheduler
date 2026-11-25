@@ -36,3 +36,11 @@ export async function searchEmails(userId: string, query: string) {
   });
   return result.hits.hits.map((hit) => hit._source);
 }
+
+export async function removeEmailFromIndex(emailId: string) {
+  try {
+    await client.delete({ index, id: emailId, refresh: 'wait_for' });
+  } catch (error: any) {
+    if (error?.meta?.statusCode !== 404) throw error;
+  }
+}

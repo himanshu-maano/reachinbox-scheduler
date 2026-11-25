@@ -6,11 +6,13 @@ export function MailSidebar({
   user,
   counts,
   slackConnected,
+  onDisconnectSlack,
   onLogout,
 }: {
   user?: User | null;
   counts: { scheduled: number; sent: number };
   slackConnected: boolean;
+  onDisconnectSlack: () => void;
   onLogout: () => void;
 }) {
   const { pathname } = useLocation();
@@ -59,13 +61,23 @@ export function MailSidebar({
         </Link>
       </nav>
       <div className="mt-auto border-t border-slate-100 pt-3">
-        <a
-          href={slackConnected ? undefined : '/api/slack/connect'}
-          className={`flex items-center gap-2 px-3 py-2 text-[11px] ${slackConnected ? 'text-emerald-600' : 'text-slate-500 hover:text-emerald-600'}`}
-        >
-          <Settings size={13} />
-          {slackConnected ? 'Slack connected' : 'Connect Slack'}
-        </a>
+        {slackConnected ? (
+          <button
+            onClick={onDisconnectSlack}
+            className="flex items-center gap-2 px-3 py-2 text-[11px] text-emerald-600 hover:text-red-600"
+          >
+            <Settings size={13} />
+            Disconnect Slack
+          </button>
+        ) : (
+          <a
+            href="/api/slack/connect"
+            className="flex items-center gap-2 px-3 py-2 text-[11px] text-slate-500 hover:text-emerald-600"
+          >
+            <Settings size={13} />
+            Connect Slack
+          </a>
+        )}
         <button onClick={onLogout} className="px-3 text-[11px] text-slate-400 hover:text-slate-700">
           Logout
         </button>

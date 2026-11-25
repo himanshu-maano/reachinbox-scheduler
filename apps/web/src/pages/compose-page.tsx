@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Clock3, Paperclip, Upload } from 'lucide-react';
+import { ArrowLeft, Clock3, Paperclip, Upload, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
@@ -17,9 +17,12 @@ export function ComposePage() {
   const navigate = useNavigate();
   const [file, setFile] = useState<File>();
   const [count, setCount] = useState<number>();
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [startAt, setStartAt] = useState(() => toKolkataDateTimeInput(new Date(Date.now() + 5 * 60_000)));
+  // Keep the default only slightly in the future. The user can then choose an exact
+  // IST minute without the old five-minute default looking like a forced time.
+  const [startAt, setStartAt] = useState(() => toKolkataDateTimeInput(new Date(Date.now() + 60_000)));
   const senders = useQuery<{ data: Sender[] }>({
     queryKey: ['senders'],
     queryFn: async () => (await api.get('/senders')).data,
@@ -35,6 +38,11 @@ export function ComposePage() {
     } catch {
       toast.error('No valid email addresses found in that file');
     }
+  }
+  function removeFile() {
+    setFile(undefined);
+    setCount(undefined);
+    setFileInputKey((value) => value + 1);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,6 +73,7 @@ export function ComposePage() {
             <label className="mail-icon-button cursor-pointer">
               <Paperclip size={17} />
               <input
+                key={`attachment-${fileInputKey}`}
                 type="file"
                 accept=".csv,.txt,text/plain,text/csv"
                 className="hidden"
@@ -106,6 +115,14 @@ export function ComposePage() {
                     {count} recipients uploaded
                   </span>
                   <span className="text-slate-400">from {file?.name}</span>
+                  <button
+                    type="button"
+                    onClick={removeFile}
+                    className="mail-icon-button -my-1 p-1 hover:text-red-600"
+                    aria-label="Remove uploaded recipient list"
+                  >
+                    <X size={13} />
+                  </button>
                 </>
               ) : (
                 <span className="text-slate-300">recipient@example.com</span>
@@ -115,6 +132,7 @@ export function ComposePage() {
               <Upload size={13} />
               Upload List
               <input
+                key={`upload-list-${fileInputKey}`}
                 type="file"
                 accept=".csv,.txt,text/plain,text/csv"
                 className="hidden"
@@ -156,6 +174,9 @@ export function ComposePage() {
             </label>
           </div>
           <input name="startAt" type="hidden" value={startAt} />
+          <p className="mb-2 text-[11px] text-slate-500">
+            Scheduled for: <span className="font-medium text-slate-700">{startAt.replace('T', ' ')} IST</span>
+          </p>
           <div className="rounded-lg bg-slate-50 px-3 py-3">
             <textarea
               name="body"
@@ -169,6 +190,14 @@ export function ComposePage() {
               <Paperclip size={15} className="text-emerald-600" />
               <span>{file.name}</span>
               <span className="text-slate-400">{count ?? 0} valid recipients</span>
+              <button
+                type="button"
+                onClick={removeFile}
+                className="mail-icon-button -my-1 p-1 hover:text-red-600"
+                aria-label="Remove uploaded recipient list"
+              >
+                <X size={14} />
+              </button>
             </div>
           )}
         </section>
@@ -181,6 +210,7 @@ export function ComposePage() {
                 type="datetime-local"
                 value={startAt}
                 min={toKolkataDateTimeInput(new Date())}
+                step="60"
                 onChange={(event) => setStartAt(event.target.value)}
                 className="mt-2 w-full rounded border border-slate-200 px-2 py-2 text-slate-700 outline-none focus:border-emerald-500"
               />
